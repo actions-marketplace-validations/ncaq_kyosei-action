@@ -227,7 +227,7 @@ jobs:
           # Convert newline-separated list to a bash array, then install.
           mapfile -t pkgs < <(echo "$PACKAGES" | sed '/^[[:space:]]*$/d')
           sudo apt-get install -y --no-install-recommends "${pkgs[@]}"
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           persist-credentials: false
           fetch-depth: ${{ inputs['fetch-depth'] }}
