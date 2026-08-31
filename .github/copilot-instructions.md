@@ -42,7 +42,9 @@ nix-fast-build --option eval-cache false --no-link --skip-cached --no-nom
 
 # リポジトリ構成
 
-Codex向けの`AGENTS.md`とClaude Code向けの`CLAUDE.md`は以下のように`.github/copilot-instructions.md`のシンボリックリンクになっています。
+Codex向けの`AGENTS.md`と、
+Claude Code向けの`CLAUDE.md`は、
+以下のように`.github/copilot-instructions.md`のシンボリックリンクになっています。
 
 ```console
 AGENTS.md -> .github/copilot-instructions.md
@@ -50,3 +52,12 @@ CLAUDE.md -> .github/copilot-instructions.md
 ```
 
 これにより各種LLM向けのドキュメントを一元管理しています。
+
+# バージョン更新時の注意
+
+`VERSION`ファイルを更新する際は、以下のファイル内のバージョン表記も全て一致させてください。
+`VERSION`を更新するとCIが自動でリリースタグを作成するため、事前に揃えておく必要があります。
+
+- `VERSION`: バージョンの定義元(`x.y.z`形式、`v`プレフィックスなし)
+- `README.md`: コピペ可能な使用例に含まれるバージョンタグ(`@vx.y.z`形式)
+- `.github/workflows/review.yml`: セルフ参照の`uses: ncaq/kyosei-action@vx.y.z`

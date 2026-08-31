@@ -11,20 +11,30 @@ for code quality, performance, security, test coverage, and documentation accura
 
 ## Motivation
 
-The Claude Code Review workflow installed via `install-github-app` does not re-review a PR after subsequent pushes.
-Once the initial review is posted, pushing fixes in response to feedback does not trigger a new review,
+The Claude Code Review workflow installed
+via `install-github-app` does not re-review a PR after subsequent pushes.
+Once the initial review is posted,
+pushing fixes in response to feedback does not trigger a new review,
 so there is no automated way to verify that review comments have been properly addressed.
 
-Using [claude-code-action](https://github.com/anthropics/claude-code-action) directly enables per-push reviews, but introduces other problems:
+Using [claude-code-action](https://github.com/anthropics/claude-code-action)
+directly enables per-push reviews,
+but introduces other problems:
 
 - Pushing to the same PR repeatedly causes the same comments to be posted over and over
-- Comments that have already been answered with "this is intentional" or "by design" are re-posted on each push
+- Comments that have already been answered with
+  "this is intentional" or "by design" are re-posted on each push
 
-The [kyosei](https://github.com/ncaq/konoka/tree/master/plugins/kyosei) plugin solves these problems.
-It collects existing PR conversations (comments, inline comments, and review comments) before each review,
-excludes already-posted feedback, resolved comments, and comments that have been acknowledged as intentional,
+The [kyosei](https://github.com/ncaq/konoka/tree/master/plugins/kyosei) plugin
+solves these problems.
+It collects existing PR conversations (comments, inline comments, and review comments)
+before each review,
+excludes already-posted feedback,
+resolved comments,
+and comments that have been acknowledged as intentional,
 so only genuinely new feedback is provided.
-It also removes project-specific coding conventions embedded in claude-code-action's default review agents.
+It also removes project-specific coding conventions embedded
+in claude-code-action's default review agents.
 For example, claude-code-action's code-quality-reviewer includes the instruction
 "Prefer `type` over `interface` as per project standards",
 which is applied even to projects that do not use TypeScript.
@@ -44,7 +54,8 @@ For simpler setup, use the Reusable Workflow.
 ## Authentication
 
 At least one of the following is required.
-Typically you only need one; if multiple are provided they are passed through to claude-code-action as-is.
+Typically you only need one;
+if multiple are provided they are passed through to claude-code-action as-is.
 
 - `claude_code_oauth_token` - Claude Code OAuth token
 - `anthropic_api_key` - Anthropic API key
@@ -80,20 +91,20 @@ Paste the token when prompted.
 
 This project follows immutable releases:
 once a version tag is published, it is never moved or overwritten.
-Version tags such as `@v1.2.0` are safe to use as-is.
+Version tags such as `kyosei-action@v2.4.0` are safe to use as-is.
 
 If your policy requires pinning to a commit hash rather than a tag,
 you need the commit SHA, not the tag object SHA.
 Annotated tags have their own object SHA which differs from the commit SHA.
 GitHub Actions requires the commit SHA.
 
-Use `^{commit}` to dereference the tag:
+Use `git ls-remote` with `^{}` to fetch the dereferenced commit SHA without cloning the repository:
 
 ```console
-git rev-parse v1.2.0^{commit}
+git ls-remote https://github.com/ncaq/kyosei-action.git 'refs/tags/v2.4.0^{}'
 ```
 
-Do not use `git rev-parse v1.2.0` without `^{commit}`.
+Do not query `refs/tags/v2.4.0` without `^{}`.
 For annotated tags it returns the tag object SHA, which GitHub Actions cannot resolve.
 
 ## Reusable Workflow
@@ -120,8 +131,8 @@ jobs:
     # Claude GitHub App manages its own token, so only minimal permissions are needed.
     permissions:
       contents: read # Read repository contents for checkout
-      id-token: write # GitHub App token exchange via OIDC (needed regardless of Claude API auth method)
-    uses: ncaq/kyosei-action/.github/workflows/review.yml@v1.2.0
+      id-token: write # GitHub App token exchange via OIDC (needed regardless of auth method)
+    uses: ncaq/kyosei-action/.github/workflows/review.yml@v2.4.0
     secrets:
       claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
@@ -129,49 +140,32 @@ jobs:
 Most Composite Action inputs can be passed via `with:`.
 The Reusable Workflow additionally accepts the following inputs:
 
-| Name                   | Description                                                                | Default          |
-| ---------------------- | -------------------------------------------------------------------------- | ---------------- |
-| `runs-on`              | Runner label(s) as JSON                                                    | `"ubuntu-24.04"` |
-| `timeout-minutes`      | Job timeout in minutes                                                     | `30`             |
-| `fetch-depth`          | Number of commits to fetch                                                 | `50`             |
-| `self_hosted_packages` | Packages to install via apt-get on self-hosted runners (newline-separated) | See below        |
-
-### Self-hosted runners
-
-When `runner.environment` is `self-hosted` and `self_hosted_packages` is non-empty,
-the workflow automatically installs the listed packages via `apt-get` before checkout.
-The default list covers the minimum programs required by kyosei-action and claude-code-action:
-
-```yaml
-self_hosted_packages: |
-  curl
-  gh
-  git
-  zstd
-```
-
-To skip automatic installation, pass an empty string:
-
-```yaml
-with:
-  self_hosted_packages: ""
-```
-
-On GitHub-hosted runners this step is always skipped regardless of the input value.
+| Name              | Description                                              | Default        |
+| ----------------- | -------------------------------------------------------- | -------------- |
+| `runs-on`         | Runner label(s) (plain string, JSON string/array/object) | `ubuntu-24.04` |
+| `timeout-minutes` | Job timeout in minutes                                   | `60`           |
+| `fetch-depth`     | Number of commits to fetch                               | `50`           |
 
 ### `runs-on` format
 
-`runs-on` is parsed with `fromJSON()`, so the value must be valid JSON.
-YAML double quotes are stripped by the YAML parser, so you need to nest JSON quotes inside YAML single quotes:
+`runs-on` accepts a plain string, a JSON-quoted string, a JSON array, or a JSON object:
 
 ```yaml
-# Single label
+# Single label (plain string)
+with:
+  runs-on: ubuntu-24.04
+
+# Single label (JSON string — also works)
 with:
   runs-on: '"ubuntu-24.04"'
 
-# Multiple labels
+# Multiple labels (JSON array)
 with:
   runs-on: '["self-hosted", "linux"]'
+
+# Runner group with labels (JSON object)
+with:
+  runs-on: '{"group":"my-group","labels":["x64"]}'
 ```
 
 See the Composite Action section below for the full input list.
@@ -199,14 +193,14 @@ jobs:
     # Claude GitHub App manages its own token, so only minimal permissions are needed.
     permissions:
       contents: read # Read repository contents for checkout
-      id-token: write # GitHub App token exchange via OIDC (needed regardless of Claude API auth method)
-    timeout-minutes: 30
+      id-token: write # GitHub App token exchange via OIDC (needed regardless of auth method)
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
           fetch-depth: 50
-      - uses: ncaq/kyosei-action@v1.2.0
+      - uses: ncaq/kyosei-action@v2.4.0
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
@@ -299,25 +293,117 @@ Only effective with OIDC token exchange (ignored when `custom_github_token` is s
 
 Default: `""`
 
-Claude Code settings as a JSON string or path to a JSON file.
+Claude Code settings as a JSON object, or a path to a file containing one.
 Merged with existing settings (input takes precedence).
 Can configure hooks, env, MCP settings, etc.
+
+The `permissions.additionalDirectories` built from the `additional_directories` input
+is merged into this as well.
+Directory lists from both sides are concatenated rather than replaced,
+so allowing extra directories here does not drop the built-in ones.
+
+Because the action parses this input to perform that merge,
+the job fails when the value is neither a JSON object
+nor a path to a file containing one.
 
 #### Claude Code configuration
 
 ##### `model`
 
-Default: `opus[1m]`
+Default: `opus`
 
 Claude model to use.
 
+The Claude Code CLI is installed by this action itself
+instead of the one claude-code-action would install,
+so aliases such as `opus` resolve to the model of the version pinned
+in the `Install Claude Code` step of [action.yml](./action.yml).
+
+##### `effort`
+
+Default: `low`
+
+Reasoning effort level for the top-level orchestrator session.
+Valid values: `low`, `medium`, `high`, `xhigh`, `max`.
+
+The kyosei skill itself only dispatches reviewer subagents and posts JSON,
+so it does not need deep reasoning.
+Lowering this level reduces cost and latency without affecting review quality.
+
+Reviewer subagents declare their own effort in agent frontmatter,
+which [overrides the session-level value](https://code.claude.com/docs/en/agents),
+so the actual reviews are unaffected by this setting.
+
+Set to an empty string to omit the flag and use the model default.
+
 ##### `allowed_tools`
 
-Default: see below.
+Default: see the `allowed_tools` default in [action.yml](./action.yml).
 
 Allowed tools for Claude Code (newline-separated, replaces default set).
-The defaults broadly allow tools the review agent is likely to need.
-gh api is included because MCP sometimes fails to fetch inline comments.
+
+Mutations such as posting reviews are performed by the kyosei skill
+via its Node.js implementation rather than by Claude directly.
+
+###### Bash and Write
+
+The default allows `Bash` without any command restriction, and `Write`.
+
+The kyosei plugin runs its own bundled binaries whose names and paths differ per release,
+so an allowlist of individual commands cannot cover them.
+Reviewers also write intermediate results to scratch files.
+`node` alone already permits arbitrary code execution,
+so restricting the rest gains little.
+
+Reviewer subagents restrict their own tools in agent frontmatter.
+Note that this is not a boundary:
+the allowed `Agent` tool can also start general-purpose subagents,
+which inherit the same tools as the session that started them.
+
+The runner is disposable, but that protects only the working tree.
+The session can read the process environment,
+which holds `CLAUDE_CODE_OAUTH_TOKEN` or `ANTHROPIC_API_KEY`
+and the GitHub App token,
+and `WebFetch` and the MCP servers give it ways to send them elsewhere.
+
+The reach is not limited to the review either.
+`$RUNNER_TEMP` is allowed as a working directory,
+and on GitHub hosted runners it also holds `_runner_file_commands`,
+where the files behind `GITHUB_ENV`, `GITHUB_PATH` and `GITHUB_OUTPUT` live.
+Appending to those injects environment variables or PATH entries
+into the later steps of the same job.
+
+This action feeds Claude text that the author of a pull request controls,
+such as the diff, the title and the comments,
+so a successful prompt injection reaches all of the above.
+Replace this default with a stricter policy when you review untrusted input,
+fork pull requests in particular.
+
+###### GitHub MCP
+
+List each GitHub MCP tool individually as `mcp__github__<tool_name>`,
+because claude-code-action only starts the GitHub MCP server
+when a tool name begins with `mcp__github__`
+(the bare `mcp__github` prefix does not work).
+
+###### Kyosei skill MCP
+
+The default also allows what the bundled plugins need:
+the `Agent` tool and the MCP servers used by the research survey agent.
+
+- `mcp__backlog__*` (only the read-only tools the survey agent uses)
+- `mcp__plugin_nix-tasuke_nixos`
+- `mcp__plugin_research_*`
+
+The `*` here is conceptual shorthand for explanation, not a literal value.
+claude-code-action does not necessarily honor wildcards in `allowed_tools`,
+so the actual default enumerates each tool or server individually
+(for example `mcp__backlog__get_issue` and `mcp__plugin_research_cloudflare`).
+
+The `mcp__plugin_*` servers ship with the bundled plugins and work out of the box.
+Backlog (`mcp__backlog__*`) is not bundled,
+so it only works if you configure the Backlog MCP server yourself
+(for example via `.mcp.json`).
 
 ##### `additional_allowed_tools`
 
@@ -325,11 +411,34 @@ Default: `""`
 
 Additional allowed tools to append to allowed_tools (newline-separated).
 
+##### `additional_directories`
+
+Default: `""`
+
+Extra directories Claude may read and write outside the workspace
+(newline-separated absolute paths).
+
+Claude Code refuses file tools outside the working directory,
+but the kyosei skill writes review information files under a private work directory,
+and Claude Code puts its own scratch files under the temporary directory.
+The built-in list therefore covers `$RUNNER_TEMP`, `$XDG_RUNTIME_DIR`
+and `$TMPDIR` (or `/tmp`), whichever of them exist and are writable,
+matching the order the kyosei skill resolves its work directory in.
+
+This input is appended to that built-in list,
+so it only adds directories and never removes them.
+
+Unlike the built-in ones, the directories given here are not checked for existence,
+so you can allow a path before whatever creates it runs.
+They must be absolute, though:
+the job fails when a line is anything else, `/` included.
+
 ##### `claude_args`
 
 Default: `""`
 
-Additional arguments to pass to Claude CLI (appended after --model and --allowed-tools).
+Additional arguments to pass to Claude CLI
+(appended after --model and --allowed-tools).
 
 #### UI control
 
@@ -346,7 +455,12 @@ Default: `auto`
 Display Claude Code Report in GitHub Step Summary.
 Useful for understanding what Claude did during the review.
 `auto` (default) enables it only for private repositories.
-Can be explicitly set to `true` on public repositories if secrets are properly managed.
+`always` enables it regardless of repository visibility.
+`never` disables it entirely.
+`true`/`false` are accepted as aliases for backward compatibility.
+When [GitHub Actions debug logging](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/troubleshooting-workflows/enabling-debug-logging) is enabled (`ACTIONS_STEP_DEBUG`),
+the report is forced on regardless of this value,
+since it only summarizes what Claude did.
 
 ##### `show_full_output`
 
@@ -355,6 +469,9 @@ Default: `false`
 Show full Claude Code JSON output in Actions logs.
 May contain secrets in tool results; use only for debugging.
 Ignored on public repositories to prevent secret leakage.
+When [GitHub Actions debug logging](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/troubleshooting-workflows/enabling-debug-logging) is enabled (`ACTIONS_STEP_DEBUG`),
+the full output is shown automatically,
+but it remains restricted to private repositories.
 
 #### Marketplace and plugin
 
@@ -366,37 +483,78 @@ Git URL of the plugin marketplace.
 
 ##### `plugin_name`
 
-Default: `kyosei@konoka` and `research@konoka` (newline-separated)
+Default: `kyosei@konoka`, `nix-tasuke@konoka` and `research@konoka` (newline-separated)
 
 Plugin identifier within the marketplace.
 
-#### Default allowed tools
+nix-tasuke is bundled because the default `allowed_tools` allows
+its `mcp__plugin_nix-tasuke_nixos` server,
+which the reviewers use to look up nixpkgs packages and NixOS options.
+
+#### Self-hosted runner support
+
+##### `self_hosted_packages`
+
+Default:
 
 ```yaml
-allowed_tools: |
-  Bash(gh api *issues/*/comments*)
-  Bash(gh api *pulls/*/comments*)
-  Bash(gh api *pulls/*/reviews*)
-  Bash(gh issue:*)
-  Bash(gh pr:*)
-  Bash(gh search:*)
-  Glob
-  Grep
-  Read
-  WebFetch
-  WebSearch
-  mcp__github
-  mcp__github_inline_comment__create_inline_comment
+self_hosted_packages: |
+  curl
+  gawk
+  gh
+  git
+  jq
+  zstd
 ```
+
+Newline-separated list of packages to install via `apt-get` on self-hosted runners.
+When the runner is self-hosted and `apt-get` is available,
+the listed packages are installed automatically.
+On runners without `apt-get` (e.g. Fedora, NixOS),
+installation is skipped and required commands must be pre-installed.
+
+After installation (or skip),
+the action verifies that `curl`, `gh`, `git`, and `node` are available,
+and fails with an error if any are missing.
+
+Node.js is set up separately via `actions/setup-node` and
+does not need to be included in this list.
+
+To skip automatic installation entirely, pass an empty string:
+
+```yaml
+with:
+  self_hosted_packages: ""
+```
+
+On GitHub-hosted runners the `apt-get` step is always skipped
+because `runner.environment` is not `self-hosted`.
+
+#### Default allowed tools
+
+Please see the `allowed_tools` section of [action.yml](./action.yml).
+
+The full list of GitHub MCP tools includes all read-only tools from
+[github-mcp-server](https://github.com/github/github-mcp-server) v0.17.1:
+
+- Actions
+- Code
+- Context
+- Dependabot
+- Discussions
+- Issues
+- Pull
+- Repos
+- Secret
+- Users
 
 To add tools without replacing the defaults, use `additional_allowed_tools`:
 
 ```yaml
-- uses: ncaq/kyosei-action@v1.2.0
+- uses: ncaq/kyosei-action@v2.4.0
   with:
     claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
     additional_allowed_tools: |
-      Bash(npm test)
       Edit
 ```
 
@@ -415,7 +573,7 @@ so each job only needs minimal permissions:
 ```yaml
 permissions:
   contents: read # Read repository contents for checkout
-  id-token: write # GitHub App token exchange via OIDC (needed regardless of Claude API auth method)
+  id-token: write # GitHub App token exchange via OIDC (needed regardless of auth method)
 ```
 
 `id-token: write` is required even when using `claude_code_oauth_token` or `anthropic_api_key`.
